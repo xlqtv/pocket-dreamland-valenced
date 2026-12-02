@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "com.starlight.pocketdreamland",
+  "name": "Pocket Dreamland",
+  "description": "Starlight Hearts - Celestial Edition",
+  "icon": "HeartIcon",
+  "author": "Starlight",
+  "version": "1.0.0",
+  "dependencies": {
+    "valenced.api": {
+      "version": ">=1 <2"
+    },
+    "discord": {
+      "version": "*"
+    }
+  },
+  "dist": {
+    "script": "index.js"
+  }
+}
