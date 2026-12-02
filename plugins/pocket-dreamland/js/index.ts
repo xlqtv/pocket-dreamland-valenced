@@ -131,6 +131,9 @@ function HeartLayer({ data, width, height }: any) {
 }
 
 function Overlay() {
+  React.useEffect(() => {
+  RN.Alert.alert("Dreamland Debug", "Overlay mounted!")
+}, [])
   const [visible, setVisible] = React.useState(enabled)
   const { width, height } = RN.useWindowDimensions()
 
@@ -204,7 +207,7 @@ export default plugin({
 
     } catch (error) {
       enabled = false
-      console.error("Pocket Dreamland:", error)
+      RN.Alert.alert("Dreamland Debug", String(error))
     }
   },
 
@@ -213,6 +216,6 @@ export default plugin({
     listeners.forEach(fn => fn(false))
     unpatch?.()
     unpatch = undefined
-    console.log("Pocket Dreamland stopped.")
+    RN.Alert.alert("Dreamland Debug", "Navigation hook installed!")
   }
 })
