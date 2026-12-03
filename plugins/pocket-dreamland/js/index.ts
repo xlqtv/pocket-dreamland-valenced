@@ -5,7 +5,6 @@ import { withProps } from "@valenced/modules/finders/filters"
 
 const h = React.createElement
 const A = RN.Animated
-
 const PORTAL_NAME = "pocket-dreamland-hearts"
 
 let removeOverlay: (() => void) | null = null
@@ -162,7 +161,7 @@ function HeartLayer({ data, width, height }: any) {
   )
 }
 
-// ♡ NEW: Heart explosion engine ♡
+// ♡ Heart explosion engine ♡
 
 function emitBurst(x = 0.5, y = 0.5) {
   const burst = {
@@ -183,17 +182,13 @@ function emitBurst(x = 0.5, y = 0.5) {
   burstListeners.forEach(fn => fn(burst))
 }
 
-// ♡ Animated explosion particles ♡
-
 function HeartBurst({
   burst,
   width,
   height,
   onDone
 }: any) {
-  const p = React.useRef(
-    new A.Value(0)
-  ).current
+  const p = React.useRef(new A.Value(0)).current
 
   React.useEffect(() => {
     let stopped = false
@@ -239,14 +234,10 @@ function HeartBurst({
           allowFontScaling: false,
           style: {
             position: "absolute",
-            left:
-              burst.x * width -
+            left: burst.x * width -
               particle.size / 2,
-
-            top:
-              burst.y * height -
+            top: burst.y * height -
               particle.size / 2,
-
             fontSize: particle.size,
             color: "#ffffff",
             includeFontPadding: false,
@@ -260,21 +251,13 @@ function HeartBurst({
               {
                 translateX: p.interpolate({
                   inputRange: [0, .4, 1],
-                  outputRange: [
-                    0,
-                    dx,
-                    dx * 1.5
-                  ]
+                  outputRange: [0, dx, dx * 1.5]
                 })
               },
               {
                 translateY: p.interpolate({
                   inputRange: [0, .4, 1],
-                  outputRange: [
-                    0,
-                    dy,
-                    dy * 1.5 + 25
-                  ]
+                  outputRange: [0, dy, dy * 1.5 + 25]
                 })
               },
               {
@@ -390,16 +373,16 @@ function findPortalHook() {
   return hook
 }
 
-// ♡ Stop all effects ♡
-
 function stopHearts() {
-  if (removeOverlay) {
-    removeOverlay()
+  try {
+    if (removeOverlay) {
+      removeOverlay()
+    }
+  } finally {
     removeOverlay = null
+    active = false
+    notify()
   }
-
-  active = false
-  notify()
 }
 
 // ♡ Error protection ♡
@@ -460,7 +443,6 @@ function PortalControls({ usePortal }: any) {
 
       api.addPortal(
         PORTAL_NAME,
-
         h(
           PortalBoundary,
           null,
@@ -492,7 +474,6 @@ function PortalControls({ usePortal }: any) {
         color: running
           ? "#85e6ad"
           : "#aaaaaa",
-
         fontSize: 15,
         marginVertical: 15
       }
@@ -507,7 +488,6 @@ function PortalControls({ usePortal }: any) {
       title: running
         ? "Disable global hearts ♡"
         : "Enable global hearts ♡",
-
       disabled: !ready,
       onPress: toggleHearts
     }),
@@ -518,12 +498,8 @@ function PortalControls({ usePortal }: any) {
 
     h(RN.Button, {
       title: "Test heart explosion ♡",
-
       disabled: !running,
-
-      onPress: () => {
-        emitBurst(.5, .5)
-      }
+      onPress: () => emitBurst(.5, .5)
     }),
 
     h(RN.Text, {
@@ -538,6 +514,154 @@ function PortalControls({ usePortal }: any) {
         ? "♡ Global portal ready"
         : "Portal unavailable"
     )
+  )
+}
+
+// ♡ NEW: Touch Diagnostic ♡
+
+function TouchDiagnostic() {
+  const [result, setResult] =
+    React.useState("Tap the test area ♡")
+
+  const [count, setCount] =
+    React.useState(0)
+
+  const lastTap = React.useRef(0)
+
+  function checkInterfaces() {
+    const names = [
+      "UIManager",
+      "Pressable",
+      "DeviceEventEmitter",
+      "NativeEventEmitter",
+      "TouchableOpacity",
+      "TouchableWithoutFeedback",
+      "View"
+    ]
+
+    const report = names.map(name =>
+      name + ": " +
+      ((RN as any)[name]
+        ? "FOUND"
+        : "NOT FOUND")
+    ).join("\n")
+
+    RN.Alert.alert(
+      "♡ Dreamland Touch Diagnostic",
+      report
+    )
+  }
+
+  function handleTouch(event: any) {
+    const {
+      pageX,
+      pageY,
+      locationX,
+      locationY
+    } = event.nativeEvent
+
+    const now = Date.now()
+    const ready =
+      now - lastTap.current >= 5000
+
+    setCount(old => old + 1)
+
+    let status = "♡ Cooldown active"
+
+    if (!active) {
+      status = "♡ Enable global hearts first"
+
+    } else if (
+      !Number.isFinite(pageX) ||
+      !Number.isFinite(pageY)
+    ) {
+      status = "♡ Coordinates unavailable"
+
+    } else if (ready) {
+      const screen =
+        RN.Dimensions.get("window")
+
+      if (screen.width > 0 && screen.height > 0) {
+        lastTap.current = now
+
+        emitBurst(
+          Math.max(0, Math.min(1,
+            pageX / screen.width
+          )),
+          Math.max(0, Math.min(1,
+            pageY / screen.height
+          ))
+        )
+
+        status = "♡ Explosion triggered"
+      }
+    }
+
+    setResult(
+      "Screen X: " + pageX + "\n" +
+      "Screen Y: " + pageY + "\n" +
+      "Local X: " + locationX + "\n" +
+      "Local Y: " + locationY + "\n" +
+      status
+    )
+  }
+
+  return h(RN.View, {
+    style: {
+      marginVertical: 20
+    }
+  },
+
+    h(RN.Button, {
+      title: "Touch Diagnostic ♡",
+      onPress: checkInterfaces
+    }),
+
+    h(RN.View, {
+      onTouchStart: handleTouch,
+
+      style: {
+        height: 180,
+        marginTop: 15,
+        borderWidth: 1,
+        borderColor: "#ffffff",
+        borderRadius: 15,
+        backgroundColor: "#000000",
+        alignItems: "center",
+        justifyContent: "center"
+      }
+    },
+
+      h(RN.View, {
+        pointerEvents: "none",
+        style: {
+          alignItems: "center"
+        }
+      },
+
+        h(RN.Text, {
+          style: {
+            color: "#ffffff",
+            fontSize: 32
+          }
+        }, "♡"),
+
+        h(RN.Text, {
+          style: {
+            color: "#ffffff",
+            fontSize: 14
+          }
+        }, "Tap anywhere in this box")
+      )
+    ),
+
+    h(RN.Text, {
+      style: {
+        color: "#ffffff",
+        marginTop: 15,
+        lineHeight: 23
+      }
+    }, "Touches: " + count + "\n" + result)
   )
 }
 
@@ -564,9 +688,10 @@ function SettingsComponent() {
   }
 
   function emergencyStop() {
+    setVisible(false)
+
     try {
       stopHearts()
-      setVisible(false)
 
     } catch (error) {
       RN.Alert.alert(
@@ -588,7 +713,7 @@ function SettingsComponent() {
         fontSize: 22,
         marginBottom: 10
       }
-    }, "♡ Pocket Dreamland V1.0.9"),
+    }, "♡ Pocket Dreamland V1.0.10"),
 
     h(RN.Text, {
       style: {
@@ -596,7 +721,7 @@ function SettingsComponent() {
         fontSize: 15,
         marginBottom: 25
       }
-    }, "Heart Explosion Edition"),
+    }, "Touch Diagnostic Edition"),
 
     h(RN.Button, {
       title: "Connect global portal ♡",
@@ -611,9 +736,7 @@ function SettingsComponent() {
       })
     ) : null,
 
-    h(RN.View, {
-      style: { height: 20 }
-    }),
+    h(TouchDiagnostic),
 
     h(RN.Button, {
       title: "Preview floating hearts ♡",
@@ -645,6 +768,8 @@ function SettingsComponent() {
       "♡ Automatic particle cleanup\n" +
       "♡ Global portal overlay\n" +
       "♡ Manual explosion test\n" +
+      "♡ Touch coordinate diagnostic\n" +
+      "♡ Five-second test area cooldown\n" +
       "♡ No navigation patches"
     ),
 
@@ -692,7 +817,7 @@ export default plugin({
 
   start() {
     console.log(
-      "Pocket Dreamland V1.0.9 loaded"
+      "Pocket Dreamland V1.0.10 loaded"
     )
   },
 
