@@ -1,8 +1,12 @@
 
 import { React, ReactNative as RN } from "@valenced/react"
+import { lookupModule } from "@valenced/modules/finders"
+import { withProps } from "@valenced/modules/finders/filters"
 
 const h = React.createElement
 const A = RN.Animated
+
+// ♡ Original 72 Dreamland hearts ♡
 
 const hearts = [
   {
@@ -42,6 +46,8 @@ const hearts = [
     opacity: [[0,0],[.15,.6],[.7,.65],[1,0]]
   }
 ]
+
+// ♡ Infinite heart animations ♡
 
 function HeartLayer({ data, width, height }: any) {
   const phase = data.phase / data.duration
@@ -126,6 +132,8 @@ function HeartLayer({ data, width, height }: any) {
   ))
 }
 
+// ♡ Working heart preview ♡
+
 function HeartPreview() {
   const { width, height } = RN.useWindowDimensions()
 
@@ -147,6 +155,49 @@ function HeartPreview() {
   ))
 }
 
+// ♡ Global overlay diagnostic ♡
+
+function diagnoseOverlay() {
+  const results: string[] = []
+
+  const targets = [
+    "PortalHost",
+    "PortalProvider",
+    "Portal",
+    "usePortal",
+    "addPortal",
+    "removePortal",
+    "RootSiblingParent",
+    "RootSibling"
+  ]
+
+  for (const name of targets) {
+    try {
+      const [module] = lookupModule(
+        withProps(name),
+        {
+          cached: false,
+          returnNamespace: true,
+          initialize: false
+        }
+      )
+
+      results.push(
+        name + ": " + (module ? "FOUND" : "Not found")
+      )
+    } catch {
+      results.push(name + ": Lookup failed")
+    }
+  }
+
+  RN.Alert.alert(
+    "Dreamland Overlay Diagnostic",
+    results.join("\n")
+  )
+}
+
+// ♡ Pocket Dreamland settings ♡
+
 function SettingsComponent() {
   const [visible, setVisible] = React.useState(false)
 
@@ -163,7 +214,7 @@ function SettingsComponent() {
         fontSize: 22,
         marginBottom: 10
       }
-    }, "♡ Pocket Dreamland V1.0.4"),
+    }, "♡ Pocket Dreamland V1.0.5"),
 
     h(RN.Text, {
       style: {
@@ -171,12 +222,30 @@ function SettingsComponent() {
         fontSize: 15,
         marginBottom: 20
       }
-    }, "Floating Hearts Edition — 72 magical hearts"),
+    }, "Floating Hearts — Diagnostic Edition"),
 
     h(RN.Button, {
       title: "Start floating hearts ♡",
       onPress: () => setVisible(true)
     }),
+
+    h(RN.View, {
+      style: { height: 15 }
+    }),
+
+    h(RN.Button, {
+      title: "Find global overlay host",
+      onPress: diagnoseOverlay
+    }),
+
+    h(RN.Text, {
+      style: {
+        color: "#aaaaaa",
+        fontSize: 13,
+        marginTop: 20,
+        lineHeight: 20
+      }
+    }, "♡ 72 original floating hearts\n♡ Infinite animations\n♡ Manual overlay diagnostic\n♡ No navigation patches"),
 
     h(RN.Modal, {
       visible,
@@ -213,11 +282,13 @@ function SettingsComponent() {
   )
 }
 
+// ♡ Plugin lifecycle ♡
+
 export default plugin({
   SettingsComponent,
 
   start() {
-    console.log("Pocket Dreamland V1.0.4 loaded")
+    console.log("Pocket Dreamland V1.0.5 loaded")
   },
 
   stop() {
