@@ -10,11 +10,13 @@ const PORTAL_NAME = "pocket-dreamland-hearts"
 
 let removeOverlay: (() => void) | null = null
 let active = false
+let nextBurst = 0
 
 const listeners = new Set<() => void>()
+const burstListeners = new Set<(burst: any) => void>()
 
 function notify() {
-  listeners.forEach(listener => listener())
+  listeners.forEach(fn => fn())
 }
 
 function useActive() {
@@ -22,7 +24,6 @@ function useActive() {
 
   React.useEffect(() => {
     const listener = () => setValue(active)
-
     listeners.add(listener)
     listener()
 
@@ -75,14 +76,11 @@ const hearts = [
   }
 ]
 
-// ♡ Infinite animations ♡
+// ♡ Infinite floating animations ♡
 
 function HeartLayer({ data, width, height }: any) {
   const phase = data.phase / data.duration
-
-  const p = React.useRef(
-    new A.Value(phase)
-  ).current
+  const p = React.useRef(new A.Value(phase)).current
 
   React.useEffect(() => {
     let stopped = false
@@ -99,25 +97,18 @@ function HeartLayer({ data, width, height }: any) {
         isInteraction: false
       })
 
-    const first = timing(
-      data.duration * (1 - phase)
-    )
+    const first = timing(data.duration * (1 - phase))
 
     first.start(({ finished }) => {
       if (!finished || stopped) return
 
       p.setValue(0)
-
-      loop = A.loop(
-        timing(data.duration)
-      )
-
+      loop = A.loop(timing(data.duration))
       loop.start()
     })
 
     return () => {
       stopped = true
-
       first.stop()
       loop?.stop()
       p.stopAnimation()
@@ -130,21 +121,14 @@ function HeartLayer({ data, width, height }: any) {
     scale = 1
   ) => p.interpolate({
     inputRange: points.map(v => v[0]),
-    outputRange: points.map(
-      v => v[column] * scale
-    )
+    outputRange: points.map(v => v[column] * scale)
   })
 
   return h(A.View, {
     pointerEvents: "none",
-
     style: {
       ...RN.StyleSheet.absoluteFillObject,
-
-      opacity: interpolate(
-        data.opacity, 1
-      ),
-
+      opacity: interpolate(data.opacity, 1),
       transform: [
         {
           translateX: interpolate(
@@ -164,9 +148,7 @@ function HeartLayer({ data, width, height }: any) {
       ([x, y]: number[], i: number) =>
         h(RN.Text, {
           key: i,
-
           allowFontScaling: false,
-
           style: {
             position: "absolute",
             left: x * width / 100,
@@ -180,41 +162,204 @@ function HeartLayer({ data, width, height }: any) {
   )
 }
 
-// ♡ Global heart overlay ♡
+// ♡ NEW: Heart explosion engine ♡
 
-function HeartOverlay() {
-  const { width, height } =
-    RN.useWindowDimensions()
+function emitBurst(x = 0.5, y = 0.5) {
+  const burst = {
+    id: ++nextBurst,
+    x,
+    y,
+    particles: Array.from(
+      { length: 18 },
+      (_, i) => ({
+        glyph: i % 2 ? "♡" : "♥",
+        size: 10 + Math.random() * 18,
+        angle: i * Math.PI * 2 / 18,
+        distance: 45 + Math.random() * 80
+      })
+    )
+  }
+
+  burstListeners.forEach(fn => fn(burst))
+}
+
+// ♡ Animated explosion particles ♡
+
+function HeartBurst({
+  burst,
+  width,
+  height,
+  onDone
+}: any) {
+  const p = React.useRef(
+    new A.Value(0)
+  ).current
+
+  React.useEffect(() => {
+    let stopped = false
+
+    const animation = A.timing(p, {
+      toValue: 1,
+      duration: 1000,
+      easing: RN.Easing.out(RN.Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false
+    })
+
+    animation.start(({ finished }) => {
+      if (finished && !stopped) {
+        onDone(burst.id)
+      }
+    })
+
+    return () => {
+      stopped = true
+      animation.stop()
+      p.stopAnimation()
+    }
+  }, [p])
 
   return h(RN.View, {
     pointerEvents: "none",
+    style: RN.StyleSheet.absoluteFillObject
+  },
 
+    burst.particles.map(
+      (particle: any, i: number) => {
+        const dx =
+          Math.cos(particle.angle) *
+          particle.distance
+
+        const dy =
+          Math.sin(particle.angle) *
+          particle.distance
+
+        return h(A.Text, {
+          key: i,
+          allowFontScaling: false,
+          style: {
+            position: "absolute",
+            left:
+              burst.x * width -
+              particle.size / 2,
+
+            top:
+              burst.y * height -
+              particle.size / 2,
+
+            fontSize: particle.size,
+            color: "#ffffff",
+            includeFontPadding: false,
+
+            opacity: p.interpolate({
+              inputRange: [0, .4, 1],
+              outputRange: [1, .8, 0]
+            }),
+
+            transform: [
+              {
+                translateX: p.interpolate({
+                  inputRange: [0, .4, 1],
+                  outputRange: [
+                    0,
+                    dx,
+                    dx * 1.5
+                  ]
+                })
+              },
+              {
+                translateY: p.interpolate({
+                  inputRange: [0, .4, 1],
+                  outputRange: [
+                    0,
+                    dy,
+                    dy * 1.5 + 25
+                  ]
+                })
+              },
+              {
+                scale: p.interpolate({
+                  inputRange: [0, .4, 1],
+                  outputRange: [.4, 1.1, .3]
+                })
+              }
+            ]
+          }
+        }, particle.glyph + "\uFE0E")
+      }
+    )
+  )
+}
+
+// ♡ Combined global overlay ♡
+
+function HeartOverlay({
+  explosions = true
+}: any) {
+  const { width, height } =
+    RN.useWindowDimensions()
+
+  const [bursts, setBursts] =
+    React.useState<any[]>([])
+
+  React.useEffect(() => {
+    if (!explosions) return
+
+    const listener = (burst: any) => {
+      setBursts(old => [
+        ...old.slice(-3),
+        burst
+      ])
+    }
+
+    burstListeners.add(listener)
+
+    return () => {
+      burstListeners.delete(listener)
+    }
+  }, [explosions])
+
+  function removeBurst(id: number) {
+    setBursts(old =>
+      old.filter(b => b.id !== id)
+    )
+  }
+
+  return h(RN.View, {
+    pointerEvents: "none",
     accessible: false,
-
     importantForAccessibility:
       "no-hide-descendants",
 
     style: {
       ...RN.StyleSheet.absoluteFillObject,
-
       zIndex: 999,
-
       overflow: "hidden"
     }
   },
 
     hearts.map((data, i) =>
       h(HeartLayer, {
-        key: i,
+        key: "heart-" + i,
         data,
         width,
         height
+      })
+    ),
+
+    bursts.map(burst =>
+      h(HeartBurst, {
+        key: "burst-" + burst.id,
+        burst,
+        width,
+        height,
+        onDone: removeBurst
       })
     )
   )
 }
 
-// ♡ Find the working portal hook ♡
+// ♡ Working portal connection ♡
 
 function findPortalHook() {
   const [module] = lookupModule(
@@ -228,12 +373,10 @@ function findPortalHook() {
 
   const mod = module as any
 
-  const candidates = [
+  const hook = [
     mod?.usePortal,
     mod?.default?.usePortal
-  ]
-
-  const hook = candidates.find(
+  ].find(
     candidate =>
       typeof candidate === "function"
   )
@@ -247,7 +390,7 @@ function findPortalHook() {
   return hook
 }
 
-// ♡ Remove global overlay ♡
+// ♡ Stop all effects ♡
 
 function stopHearts() {
   if (removeOverlay) {
@@ -275,14 +418,13 @@ class PortalBoundary extends React.Component<any, any> {
     )
 
     RN.Alert.alert(
-      "Dreamland Portal Error",
+      "Dreamland Error",
       String(error)
     )
   }
 
   render() {
     if (this.state.failed) return null
-
     return this.props.children
   }
 }
@@ -291,7 +433,6 @@ class PortalBoundary extends React.Component<any, any> {
 
 function PortalControls({ usePortal }: any) {
   const api = usePortal("root")
-
   const running = useActive()
 
   const ready =
@@ -323,7 +464,9 @@ function PortalControls({ usePortal }: any) {
         h(
           PortalBoundary,
           null,
-          h(HeartOverlay)
+          h(HeartOverlay, {
+            explosions: true
+          })
         )
       )
 
@@ -351,7 +494,6 @@ function PortalControls({ usePortal }: any) {
           : "#aaaaaa",
 
         fontSize: 15,
-
         marginVertical: 15
       }
     },
@@ -367,8 +509,21 @@ function PortalControls({ usePortal }: any) {
         : "Enable global hearts ♡",
 
       disabled: !ready,
-
       onPress: toggleHearts
+    }),
+
+    h(RN.View, {
+      style: { height: 20 }
+    }),
+
+    h(RN.Button, {
+      title: "Test heart explosion ♡",
+
+      disabled: !running,
+
+      onPress: () => {
+        emitBurst(.5, .5)
+      }
     }),
 
     h(RN.Text, {
@@ -395,13 +550,9 @@ function SettingsComponent() {
   const [portal, setPortal] =
     React.useState<any>(null)
 
-  const [opacity, setOpacity] =
-    React.useState(1)
-
   function connectPortal() {
     try {
       const hook = findPortalHook()
-
       setPortal({ hook })
 
     } catch (error) {
@@ -437,7 +588,7 @@ function SettingsComponent() {
         fontSize: 22,
         marginBottom: 10
       }
-    }, "♡ Pocket Dreamland V1.0.8"),
+    }, "♡ Pocket Dreamland V1.0.9"),
 
     h(RN.Text, {
       style: {
@@ -445,18 +596,16 @@ function SettingsComponent() {
         fontSize: 15,
         marginBottom: 25
       }
-    }, "Floating Hearts — Global Edition"),
+    }, "Heart Explosion Edition"),
 
     h(RN.Button, {
       title: "Connect global portal ♡",
-
       onPress: connectPortal
     }),
 
     portal ? h(
       PortalBoundary,
       null,
-
       h(PortalControls, {
         usePortal: portal.hook
       })
@@ -468,11 +617,7 @@ function SettingsComponent() {
 
     h(RN.Button, {
       title: "Preview floating hearts ♡",
-
-      onPress: () => {
-        setOpacity(1)
-        setVisible(true)
-      }
+      onPress: () => setVisible(true)
     }),
 
     h(RN.View, {
@@ -481,7 +626,6 @@ function SettingsComponent() {
 
     h(RN.Button, {
       title: "Stop all Dreamland effects",
-
       onPress: emergencyStop
     }),
 
@@ -495,11 +639,12 @@ function SettingsComponent() {
     },
 
       "♡ 72 original floating hearts\n" +
-      "♡ Six animated heart layers\n" +
       "♡ Infinite animations\n" +
+      "♡ 18-particle heart explosions\n" +
+      "♡ Filled and outlined hearts\n" +
+      "♡ Automatic particle cleanup\n" +
       "♡ Global portal overlay\n" +
-      "♡ No automatic timeout\n" +
-      "♡ Manual enable and disable\n" +
+      "♡ Manual explosion test\n" +
       "♡ No navigation patches"
     ),
 
@@ -516,14 +661,9 @@ function SettingsComponent() {
         style: { flex: 1 }
       },
 
-        visible ? h(RN.View, {
-          pointerEvents: "none",
-
-          style: {
-            ...RN.StyleSheet.absoluteFillObject,
-            opacity
-          }
-        }, h(HeartOverlay)) : null,
+        visible ? h(HeartOverlay, {
+          explosions: false
+        }) : null,
 
         h(RN.View, {
           style: {
@@ -536,7 +676,6 @@ function SettingsComponent() {
 
           h(RN.Button, {
             title: "Close preview",
-
             onPress: () =>
               setVisible(false)
           })
@@ -553,7 +692,7 @@ export default plugin({
 
   start() {
     console.log(
-      "Pocket Dreamland V1.0.8 loaded"
+      "Pocket Dreamland V1.0.9 loaded"
     )
   },
 
