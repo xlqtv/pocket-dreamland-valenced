@@ -6,7 +6,7 @@ import { withProps } from "@valenced/modules/finders/filters"
 const h = React.createElement
 const A = RN.Animated
 
-// ♡ Original 72 Dreamland hearts ♡
+// ♡ Original 72 floating hearts ♡
 
 const hearts = [
   {
@@ -47,7 +47,7 @@ const hearts = [
   }
 ]
 
-// ♡ Infinite heart animations ♡
+// ♡ Infinite animations ♡
 
 function HeartLayer({ data, width, height }: any) {
   const phase = data.phase / data.duration
@@ -76,7 +76,6 @@ function HeartLayer({ data, width, height }: any) {
       if (!finished || stopped) return
 
       p.setValue(0)
-
       loop = A.loop(timing(data.duration))
       loop.start()
     })
@@ -132,8 +131,6 @@ function HeartLayer({ data, width, height }: any) {
   ))
 }
 
-// ♡ Working heart preview ♡
-
 function HeartPreview() {
   const { width, height } = RN.useWindowDimensions()
 
@@ -155,7 +152,20 @@ function HeartPreview() {
   ))
 }
 
-// ♡ Global overlay diagnostic ♡
+// ♡ Portal discovery ♡
+
+function findPortalModule() {
+  const [module] = lookupModule(
+    withProps("Portal"),
+    {
+      cached: false,
+      returnNamespace: true,
+      initialize: false
+    }
+  )
+
+  return module as any
+}
 
 function diagnoseOverlay() {
   const results: string[] = []
@@ -166,9 +176,7 @@ function diagnoseOverlay() {
     "Portal",
     "usePortal",
     "addPortal",
-    "removePortal",
-    "RootSiblingParent",
-    "RootSibling"
+    "removePortal"
   ]
 
   for (const name of targets) {
@@ -196,10 +204,81 @@ function diagnoseOverlay() {
   )
 }
 
-// ♡ Pocket Dreamland settings ♡
+// ♡ Catch portal rendering errors ♡
+
+class PortalBoundary extends React.Component<any, any> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: any) {
+    console.log("Dreamland portal error", error)
+
+    RN.Alert.alert(
+      "Dreamland Portal Error",
+      String(error)
+    )
+  }
+
+  render() {
+    if (this.state.failed) return null
+    return this.props.children
+  }
+}
+
+// ♡ Single non-interactive test heart ♡
+
+function PortalHeart() {
+  return h(RN.View, {
+    pointerEvents: "none",
+    accessible: false,
+    style: {
+      ...RN.StyleSheet.absoluteFillObject,
+      zIndex: 999,
+      alignItems: "flex-end",
+      paddingTop: 100,
+      paddingRight: 25
+    }
+  },
+
+    h(RN.Text, {
+      style: {
+        color: "#ffffff",
+        fontSize: 40
+      }
+    }, "♡")
+  )
+}
+
+// ♡ Plugin settings ♡
 
 function SettingsComponent() {
   const [visible, setVisible] = React.useState(false)
+  const [portal, setPortal] = React.useState<any>(null)
+
+  function startPortalTest() {
+    try {
+      const module = findPortalModule()
+
+      const Portal =
+        module?.Portal ??
+        module?.default?.Portal
+
+      if (!Portal) {
+        throw new Error("Portal component unavailable")
+      }
+
+      setPortal({ Component: Portal })
+
+    } catch (error) {
+      RN.Alert.alert(
+        "Dreamland Portal Error",
+        String(error)
+      )
+    }
+  }
 
   return h(RN.View, {
     style: {
@@ -214,7 +293,7 @@ function SettingsComponent() {
         fontSize: 22,
         marginBottom: 10
       }
-    }, "♡ Pocket Dreamland V1.0.5"),
+    }, "♡ Pocket Dreamland V1.0.6"),
 
     h(RN.Text, {
       style: {
@@ -222,11 +301,29 @@ function SettingsComponent() {
         fontSize: 15,
         marginBottom: 20
       }
-    }, "Floating Hearts — Diagnostic Edition"),
+    }, "Floating Hearts — Portal Edition"),
 
     h(RN.Button, {
       title: "Start floating hearts ♡",
       onPress: () => setVisible(true)
+    }),
+
+    h(RN.View, {
+      style: { height: 15 }
+    }),
+
+    h(RN.Button, {
+      title: portal
+        ? "Stop portal test"
+        : "Test global portal ♡",
+
+      onPress: () => {
+        if (portal) {
+          setPortal(null)
+        } else {
+          startPortalTest()
+        }
+      }
     }),
 
     h(RN.View, {
@@ -243,9 +340,17 @@ function SettingsComponent() {
         color: "#aaaaaa",
         fontSize: 13,
         marginTop: 20,
-        lineHeight: 20
+        lineHeight: 22
       }
-    }, "♡ 72 original floating hearts\n♡ Infinite animations\n♡ Manual overlay diagnostic\n♡ No navigation patches"),
+    }, "♡ 72 original floating hearts\n♡ Infinite animations\n♡ Experimental portal test\n♡ No navigation patches"),
+
+    portal ? h(
+      PortalBoundary,
+      null,
+      h(portal.Component, {
+        name: "pocket-dreamland-test"
+      }, h(PortalHeart))
+    ) : null,
 
     h(RN.Modal, {
       visible,
@@ -255,9 +360,7 @@ function SettingsComponent() {
     },
 
       h(RN.View, {
-        style: {
-          flex: 1
-        }
+        style: { flex: 1 }
       },
 
         visible ? h(HeartPreview) : null,
@@ -275,20 +378,17 @@ function SettingsComponent() {
             title: "Stop floating hearts",
             onPress: () => setVisible(false)
           })
-
         )
       )
     )
   )
 }
 
-// ♡ Plugin lifecycle ♡
-
 export default plugin({
   SettingsComponent,
 
   start() {
-    console.log("Pocket Dreamland V1.0.5 loaded")
+    console.log("Pocket Dreamland V1.0.6 loaded")
   },
 
   stop() {
