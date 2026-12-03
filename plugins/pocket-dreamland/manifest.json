@@ -5,7 +5,7 @@
   "description": "Starlight Hearts - Celestial Edition",
   "icon": "HeartIcon",
   "author": "Starlight",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "dependencies": {
     "valenced.api": {
       "version": ">=1 <2"
@@ -18,5 +18,3 @@
     "script": "index.js"
   }
 }
-
-
