@@ -1,3 +1,4 @@
+import { ReactNavigationNative } from "@valenced/externals/react-navigation"
 import { React, ReactNative as RN } from "@valenced/react"
 import { after } from "@valenced/patcher"
 import { lookupModule } from "@valenced/modules/finders"
@@ -168,54 +169,88 @@ function Overlay() {
   ))
 }
 
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function installOverlay(attempt = 0) {
+  if (!enabled || unpatch) return
+
+  try {
+    const options = {
+      cached: false,
+      returnNamespace: true,
+      initialize: false
+    }
+
+    const [base] = lookupModule(
+      withProps("BaseNavigationContainer"),
+      options
+    )
+
+    const [nav] = lookupModule(
+      withProps("NavigationContainer"),
+      options
+    )
+
+    const candidates = [
+      (base as any)?.BaseNavigationContainer,
+      (base as any)?.default?.BaseNavigationContainer,
+      (nav as any)?.NavigationContainer,
+      (nav as any)?.default?.NavigationContainer,
+      ReactNavigationNative.NavigationContainer
+    ]
+
+    const container = candidates
+      .flatMap(c => [c, c?.type])
+      .find(c => typeof c?.render === "function")
+
+    if (!container) {
+      throw new Error("Navigation container not ready")
+    }
+
+    unpatch = after(container, "render", (args, result) => {
+      if (!enabled ||
+          !React.isValidElement(result) ||
+          args[0]?.independent) {
+        return result
+      }
+
+      return h(RN.View, {
+        style: { flex: 1 }
+      }, result, h(Overlay))
+    })
+
+    listeners.forEach(fn => fn(true))
+
+    RN.Alert.alert(
+      "Dreamland Debug",
+      "Navigation hook installed! ♡"
+    )
+
+  } catch (error) {
+    if (attempt < 10 && enabled) {
+      retryTimer = setTimeout(() => {
+        installOverlay(attempt + 1)
+      }, 1500)
+    } else {
+      RN.Alert.alert(
+        "Dreamland Debug",
+        String(error)
+      )
+    }
+  }
+}
+
 export default plugin({
   start() {
     enabled = true
-
-    try {
-      const [base] = lookupModule(
-        withProps("BaseNavigationContainer")
-      )
-
-      const [nav] = lookupModule(
-        withProps("NavigationContainer")
-      )
-
-      const container =
-        (base as any)?.BaseNavigationContainer ??
-        (nav as any)?.NavigationContainer
-
-      if (!container ||
-          typeof container.render !== "function") {
-        throw new Error("Navigation container not found")
-      }
-
-      unpatch = after(container, "render", (args, result) => {
-        if (!enabled ||
-            !React.isValidElement(result) ||
-            args[0]?.independent) {
-          return result
-        }
-
-        return h(RN.View, {
-          style: { flex: 1 }
-        }, result, h(Overlay))
-      })
-
-      listeners.forEach(fn => fn(true))
-      console.log("Pocket Dreamland hearts ready! ♡")
-
-    } catch (error) {
-      enabled = false
-      RN.Alert.alert("Dreamland Debug", String(error))
-    }
+    installOverlay()
   },
 
   stop() {
     enabled = false
+    clearTimeout(retryTimer)
     listeners.forEach(fn => fn(false))
     unpatch?.()
     unpatch = undefined
-    RN.Alert.alert("Dreamland Debug", "Navigation hook installed!")
   }
 })
