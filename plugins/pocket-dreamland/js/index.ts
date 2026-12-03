@@ -6,6 +6,11 @@ import { withProps } from "@valenced/modules/finders/filters"
 const h = React.createElement
 const A = RN.Animated
 
+const PORTAL_NAME = "pocket-dreamland-test"
+
+let removeTest: (() => void) | null = null
+let testTimer: any = null
+
 // ♡ Original 72 floating hearts ♡
 
 const hearts = [
@@ -47,7 +52,7 @@ const hearts = [
   }
 ]
 
-// ♡ Infinite animations ♡
+// ♡ Infinite heart animations ♡
 
 function HeartLayer({ data, width, height }: any) {
   const phase = data.phase / data.duration
@@ -152,11 +157,11 @@ function HeartPreview() {
   ))
 }
 
-// ♡ Portal discovery ♡
+// ♡ Find the actual portal hook ♡
 
-function findPortalModule() {
+function findPortalHook() {
   const [module] = lookupModule(
-    withProps("Portal"),
+    withProps("usePortal"),
     {
       cached: false,
       returnNamespace: true,
@@ -164,47 +169,46 @@ function findPortalModule() {
     }
   )
 
-  return module as any
-}
+  const mod = module as any
 
-function diagnoseOverlay() {
-  const results: string[] = []
-
-  const targets = [
-    "PortalHost",
-    "PortalProvider",
-    "Portal",
-    "usePortal",
-    "addPortal",
-    "removePortal"
+  const candidates = [
+    mod?.usePortal,
+    mod?.default?.usePortal
   ]
 
-  for (const name of targets) {
-    try {
-      const [module] = lookupModule(
-        withProps(name),
-        {
-          cached: false,
-          returnNamespace: true,
-          initialize: false
-        }
-      )
+  const hook = candidates.find(
+    candidate => typeof candidate === "function"
+  )
 
-      results.push(
-        name + ": " + (module ? "FOUND" : "Not found")
-      )
-    } catch {
-      results.push(name + ": Lookup failed")
-    }
+  if (!hook) {
+    throw new Error(
+      "A callable usePortal function was not found."
+    )
   }
 
-  RN.Alert.alert(
-    "Dreamland Overlay Diagnostic",
-    results.join("\n")
-  )
+  return hook
 }
 
-// ♡ Catch portal rendering errors ♡
+// ♡ Portal cleanup ♡
+
+function stopPortalTest() {
+  if (testTimer !== null) {
+    clearTimeout(testTimer)
+    testTimer = null
+  }
+
+  if (removeTest) {
+    try {
+      removeTest()
+      removeTest = null
+    } catch (error) {
+      console.log("Dreamland cleanup error", error)
+      throw error
+    }
+  }
+}
+
+// ♡ Catch rendering errors ♡
 
 class PortalBoundary extends React.Component<any, any> {
   state = { failed: false }
@@ -228,12 +232,13 @@ class PortalBoundary extends React.Component<any, any> {
   }
 }
 
-// ♡ Single non-interactive test heart ♡
+// ♡ Single test heart ♡
 
 function PortalHeart() {
   return h(RN.View, {
     pointerEvents: "none",
     accessible: false,
+    importantForAccessibility: "no-hide-descendants",
     style: {
       ...RN.StyleSheet.absoluteFillObject,
       zIndex: 999,
@@ -242,13 +247,118 @@ function PortalHeart() {
       paddingRight: 25
     }
   },
-
     h(RN.Text, {
+      allowFontScaling: false,
       style: {
         color: "#ffffff",
         fontSize: 40
       }
     }, "♡")
+  )
+}
+
+// ♡ Portal API validation ♡
+
+function PortalControls({ usePortal }: any) {
+  const api = usePortal("root")
+
+  const canAdd =
+    typeof api?.addPortal === "function"
+
+  const canRemove =
+    typeof api?.removePortal === "function"
+
+  function inspectAPI() {
+    const keys = api
+      ? Object.keys(api).join(", ")
+      : "None"
+
+    RN.Alert.alert(
+      "Dreamland Portal API",
+      "usePortal: FUNCTION\n" +
+      "addPortal: " +
+      (canAdd ? "FOUND" : "Not found") +
+      "\nremovePortal: " +
+      (canRemove ? "FOUND" : "Not found") +
+      "\n\nAvailable keys:\n" + keys
+    )
+  }
+
+  function activatePortal() {
+    try {
+      if (!canAdd || !canRemove) {
+        inspectAPI()
+        return
+      }
+
+      stopPortalTest()
+
+      removeTest = () => {
+        api.removePortal(PORTAL_NAME)
+      }
+
+      api.addPortal(
+        PORTAL_NAME,
+        h(PortalHeart)
+      )
+
+      testTimer = setTimeout(() => {
+        try {
+          stopPortalTest()
+        } catch (error) {
+          console.log(error)
+        }
+      }, 60000)
+
+      RN.Alert.alert(
+        "Dreamland Portal",
+        "Portal registration requested!\n\n" +
+        "Look for a white heart and leave settings.\n\n" +
+        "The test ends automatically after 60 seconds."
+      )
+
+    } catch (error) {
+      try {
+        stopPortalTest()
+      } catch {}
+
+      RN.Alert.alert(
+        "Dreamland Portal Error",
+        String(error)
+      )
+    }
+  }
+
+  return h(RN.View, null,
+
+    h(RN.Text, {
+      style: {
+        color: "#cccccc",
+        marginVertical: 12,
+        lineHeight: 22
+      }
+    },
+      "usePortal: FUNCTION\n" +
+      "addPortal: " +
+      (canAdd ? "FOUND" : "Not found") +
+      "\nremovePortal: " +
+      (canRemove ? "FOUND" : "Not found")
+    ),
+
+    h(RN.Button, {
+      title: "Inspect portal API",
+      onPress: inspectAPI
+    }),
+
+    h(RN.View, {
+      style: { height: 15 }
+    }),
+
+    h(RN.Button, {
+      title: "Activate test heart ♡",
+      disabled: !canAdd || !canRemove,
+      onPress: activatePortal
+    })
   )
 }
 
@@ -258,23 +368,34 @@ function SettingsComponent() {
   const [visible, setVisible] = React.useState(false)
   const [portal, setPortal] = React.useState<any>(null)
 
-  function startPortalTest() {
+  function loadPortal() {
     try {
-      const module = findPortalModule()
+      const hook = findPortalHook()
 
-      const Portal =
-        module?.Portal ??
-        module?.default?.Portal
-
-      if (!Portal) {
-        throw new Error("Portal component unavailable")
-      }
-
-      setPortal({ Component: Portal })
+      setPortal({
+        hook
+      })
 
     } catch (error) {
       RN.Alert.alert(
         "Dreamland Portal Error",
+        String(error)
+      )
+    }
+  }
+
+  function removePortal() {
+    try {
+      stopPortalTest()
+
+      RN.Alert.alert(
+        "Pocket Dreamland",
+        "Portal cleanup completed."
+      )
+
+    } catch (error) {
+      RN.Alert.alert(
+        "Dreamland Cleanup Error",
         String(error)
       )
     }
@@ -293,7 +414,7 @@ function SettingsComponent() {
         fontSize: 22,
         marginBottom: 10
       }
-    }, "♡ Pocket Dreamland V1.0.6"),
+    }, "♡ Pocket Dreamland V1.0.7"),
 
     h(RN.Text, {
       style: {
@@ -301,7 +422,7 @@ function SettingsComponent() {
         fontSize: 15,
         marginBottom: 20
       }
-    }, "Floating Hearts — Portal Edition"),
+    }, "Floating Hearts — Portal Fix"),
 
     h(RN.Button, {
       title: "Start floating hearts ♡",
@@ -313,26 +434,25 @@ function SettingsComponent() {
     }),
 
     h(RN.Button, {
-      title: portal
-        ? "Stop portal test"
-        : "Test global portal ♡",
-
-      onPress: () => {
-        if (portal) {
-          setPortal(null)
-        } else {
-          startPortalTest()
-        }
-      }
+      title: "Find portal API ♡",
+      onPress: loadPortal
     }),
+
+    portal ? h(
+      PortalBoundary,
+      null,
+      h(PortalControls, {
+        usePortal: portal.hook
+      })
+    ) : null,
 
     h(RN.View, {
       style: { height: 15 }
     }),
 
     h(RN.Button, {
-      title: "Find global overlay host",
-      onPress: diagnoseOverlay
+      title: "Stop portal test",
+      onPress: removePortal
     }),
 
     h(RN.Text, {
@@ -342,15 +462,13 @@ function SettingsComponent() {
         marginTop: 20,
         lineHeight: 22
       }
-    }, "♡ 72 original floating hearts\n♡ Infinite animations\n♡ Experimental portal test\n♡ No navigation patches"),
-
-    portal ? h(
-      PortalBoundary,
-      null,
-      h(portal.Component, {
-        name: "pocket-dreamland-test"
-      }, h(PortalHeart))
-    ) : null,
+    },
+      "♡ 72 original floating hearts\n" +
+      "♡ Infinite animations\n" +
+      "♡ Portal API validation\n" +
+      "♡ 60-second test timeout\n" +
+      "♡ No navigation patches"
+    ),
 
     h(RN.Modal, {
       visible,
@@ -388,10 +506,18 @@ export default plugin({
   SettingsComponent,
 
   start() {
-    console.log("Pocket Dreamland V1.0.6 loaded")
+    console.log(
+      "Pocket Dreamland V1.0.7 loaded"
+    )
   },
 
   stop() {
+    try {
+      stopPortalTest()
+    } catch (error) {
+      console.log(error)
+    }
+
     console.log("Pocket Dreamland stopped")
   }
 })
