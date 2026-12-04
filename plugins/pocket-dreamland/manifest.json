@@ -2,10 +2,10 @@
   "format": 1,
   "id": "com.starlight.pocketdreamland",
   "name": "Pocket Dreamland",
-  "description": "Starlight Hearts - Experimental Animated Avatar Borders",
+  "description": "Starlight Hearts - Expanded Avatar Diagnostic",
   "icon": "HeartIcon",
   "author": "Starlight",
-  "version": "1.0.25",
+  "version": "1.0.25.1",
   "dependencies": {
     "valenced.api": {
       "version": ">=1 <2"
