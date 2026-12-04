@@ -2,10 +2,10 @@
   "format": 1,
   "id": "com.starlight.pocketdreamland",
   "name": "Pocket Dreamland",
-  "description": "Starlight Hearts - Celestial Edition",
+  "description": "Starlight Hearts - Glowing Interface Edition",
   "icon": "HeartIcon",
   "author": "Starlight",
-  "version": "1.0.18.1",
+  "version": "1.0.24",
   "dependencies": {
     "valenced.api": {
       "version": ">=1 <2"
