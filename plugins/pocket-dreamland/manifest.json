@@ -2,10 +2,10 @@
   "format": 1,
   "id": "com.starlight.pocketdreamland",
   "name": "Pocket Dreamland",
-  "description": "Starlight Hearts - Visible Interface Glow Fix",
+  "description": "Starlight Hearts - Experimental Animated Avatar Borders",
   "icon": "HeartIcon",
   "author": "Starlight",
-  "version": "1.0.24.1",
+  "version": "1.0.25",
   "dependencies": {
     "valenced.api": {
       "version": ">=1 <2"
